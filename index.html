@@ -26,9 +26,17 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
 meter{width:100%;height:14px}
 nav{margin:0 0 12px}main:not([data-tab='1']) .a,main:not([data-tab='2']) .b,main:not([data-tab='0'])>section:not(.a,.b){display:none}
 @media(max-width:800px) and (orientation:portrait),(max-width:600px){main{grid-template-columns:1fr}}
+#page{min-width:0}
+@media(min-width:801px),(min-width:601px) and (orientation:landscape){
+body{display:grid;grid-template-columns:136px minmax(0,1fr);gap:14px;align-items:start;font-size:15px}
+nav{flex-direction:column;align-items:stretch!important;position:sticky;top:env(safe-area-inset-top,0px);margin:0;background:var(--card);border-radius:14px;padding:12px}
+main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-row:span 2}
+}
 </style>
 </head>
 <body>
+<nav class="row"><strong>台股看盤台</strong><button data-tab="0" aria-pressed="true">▦ 總覽</button><button data-tab="1" aria-pressed="false">◎ 分析</button><button data-tab="2" aria-pressed="false">⚙ 工具</button><button id="theme">切換主題</button></nav>
+<div id="page">
 <header>
 <h1>個股看盤台</h1>
 <input id="code" value="2468" inputmode="numeric" aria-label="股票代號">
@@ -37,7 +45,6 @@ nav{margin:0 0 12px}main:not([data-tab='1']) .a,main:not([data-tab='2']) .b,main
 <div class="row"><button id="add">加入自選</button><button id="del">移除目前代號</button><span class="row" id="watch"></span></div>
 <p class="row"><input id="token" type="password" placeholder="貼上 token" aria-label="FinMind token" style="width:220px"><button id="forget">清除 token</button><span class="note" id="msg" aria-live="polite">貼上 token 後按「查看」。資料為盤後資料，僅供參考。</span></p>
 <div class="row quote" id="quote"></div>
-<nav class="row"><button data-tab="0" aria-pressed="true">總覽</button><button data-tab="1" aria-pressed="false">分析</button><button data-tab="2" aria-pressed="false">工具</button><button id="theme">切換主題</button></nav>
 <main data-tab="0">
 <section style="grid-column:1/-1"><h2>白話判讀</h2><div id="sum"></div></section>
 <section class="big">
@@ -48,6 +55,7 @@ nav{margin:0 0 12px}main:not([data-tab='1']) .a,main:not([data-tab='2']) .b,main
 </section>
 <section><h2>三大法人買賣超（張）</h2><table id="inst"></table></section>
 <section><h2>風險指標</h2><div id="risk"></div></section>
+<section><h2>融資融券餘額（張）</h2><table id="margin"></table></section>
 <section><h2>多維度評分</h2><svg id="radar" viewBox="0 0 300 220" style="max-width:420px;margin:auto" role="img"></svg></section>
 <section><h2>近 60 日成交價格分布</h2><div id="dist"></div></section>
 <section class="a"><h2>規則研判（非 AI）</h2><div id="judge"></div></section>
@@ -57,6 +65,7 @@ nav{margin:0 0 12px}main:not([data-tab='1']) .a,main:not([data-tab='2']) .b,main
 <section class="b"><h2>持倉警示</h2><label>停損價 <input id="stop" type="number" step="0.1"></label><p id="alert"></p><p class="note">僅在頁面開啟時比對，不會推播。</p></section>
 <section class="b"><h2>策略回測</h2><div id="back"></div><p class="note">5 日均線高於 20 日均線時，隔日持有；未計手續費與稅。</p></section>
 </main>
+</div>
 <script>
 const $=s=>document.querySelector(s);let data=[],N=60;
 const cache={};
@@ -64,9 +73,10 @@ async function api(set,id){const d=new Date(Date.now()-400*864e5).toISOString().
 const r=await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=${set}&data_id=${id}&start_date=${d}&token=${encodeURIComponent($('#token').value.trim())}`);
 const j=await r.json().catch(()=>({}));if(!r.ok||!j.data)throw Error(j.msg||'HTTP '+r.status);return j.data}
 async function load(id){if(cache[id])return cache[id];
-const [P,I]=await Promise.all([api('TaiwanStockPrice',id),api('TaiwanStockInstitutionalInvestorsBuySell',id)]),m={};
+const [P,I,G]=await Promise.all([api('TaiwanStockPrice',id),api('TaiwanStockInstitutionalInvestorsBuySell',id),api('TaiwanStockMarginPurchaseShortSale',id).catch(()=>[])]),m={},g={};
+G.forEach(x=>g[x.date]=[x.MarginPurchaseTodayBalance,x.ShortSaleTodayBalance]);
 I.forEach(x=>{const a=m[x.date]||(m[x.date]=[0,0,0]);a[x.name.startsWith('Foreign')?0:x.name.startsWith('Investment')?1:2]+=(x.buy-x.sell)/1000});
-const out=P.filter(x=>x.close>0).map(x=>({d:x.date,t:x.date.slice(5).replace('-','/'),o:x.open,c:x.close,h:x.max,l:x.min,v:Math.round(x.Trading_Volume/1000),has:!!m[x.date],i:(m[x.date]||[0,0,0]).map(Math.round)}));
+const out=P.filter(x=>x.close>0).map(x=>({d:x.date,t:x.date.slice(5).replace('-','/'),g:g[x.date],o:x.open,c:x.close,h:x.max,l:x.min,v:Math.round(x.Trading_Volume/1000),has:!!m[x.date],i:(m[x.date]||[0,0,0]).map(Math.round)}));
 if(out.length<130)throw Error(id+' 查無資料或歷史不足 130 日');return cache[id]=out}
 const f=x=>x.toFixed(2),cls=x=>x>=0?'up':'dn',sg=x=>(x>0?'+':'')+x.toLocaleString();
 function tip(d){$('#tip').textContent=`${d.t}　開 ${f(d.o)}　高 ${f(d.h)}　低 ${f(d.l)}　收 ${f(d.c)}　量 ${d.v.toLocaleString()} 張`}
@@ -89,6 +99,7 @@ $('#quote').innerHTML=`<span>${code} 收盤<br><b class="${cls(ch)}">${f(d.c)}</
 $('#inst').innerHTML='<tr><th>日期</th><th>外資</th><th>投信</th><th>自營</th></tr>'+data.filter(e=>e.has).slice(-5).reverse().map(e=>`<tr><td>${e.t}</td>${e.i.map(v=>`<td class="${cls(v)}">${sg(v)}</td>`).join('')}</tr>`).join('');
 const a=data.slice(-20),h=Math.max(...a.map(e=>e.h)),l=Math.min(...a.map(e=>e.l));
 $('#risk').innerHTML=[['20 日價格位置',(d.c-l)/(h-l)*100],['下跌天數比例',a.filter(e=>e.c<e.o).length*5],['量能相對 20 日高點',d.v/Math.max(...a.map(e=>e.v))*100]].map(([n,v])=>`<div>${n}　${Math.round(v)}%<meter min="0" max="100" value="${v}" aria-label="${n}"></meter></div>`).join('');
+$('#margin').innerHTML='<tr><th>日期</th><th>融資</th><th>融券</th></tr>'+(data.filter(e=>e.g).slice(-5).reverse().map(e=>`<tr><td>${e.t}</td><td>${e.g[0].toLocaleString()}</td><td>${e.g[1].toLocaleString()}</td></tr>`).join('')||'<tr><td colspan="3">查無資料</td></tr>');
 draw();extra();more()}
 const mean=(x,i,n)=>x.slice(i-n+1,i+1).reduce((s,e)=>s+e.c,0)/n,net5=x=>x.slice(-5).reduce((s,e)=>s+e.i[0]+e.i[1]+e.i[2],0),ret=(x,n)=>(x.at(-1).c/x.at(-1-n).c-1)*100;
 function more(){const d=data.at(-1),L=data.length-1,m5=mean(data,L,5),m20=mean(data,L,20),net=net5(data),pts=(d.c>m20)+(m5>m20)+(net>0);
