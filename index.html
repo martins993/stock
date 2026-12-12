@@ -68,6 +68,9 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-
 <section class="c"><h2>估值</h2><div id="per">載入股票後顯示。</div></section>
 <section class="c" style="grid-column:span 2"><h2>月營收</h2><table id="rev"></table></section>
 <section class="c" style="grid-column:1/-1"><h2>財報（單季）</h2><table id="fin"></table></section>
+<section class="b"><h2>條件選股（自選股）</h2>
+<p class="row"><label><input type="checkbox" name="cond" value="0" checked style="width:20px;min-height:20px"> 站上 20 日均線</label><label><input type="checkbox" name="cond" value="1" checked style="width:20px;min-height:20px"> 法人 5 日買超</label><label><input type="checkbox" name="cond" value="2" style="width:20px;min-height:20px"> 量大於 20 日均量</label><label><input type="checkbox" name="cond" value="3" style="width:20px;min-height:20px"> 5 日線高於 20 日線</label></p>
+<button id="run">開始篩選</button><p id="scan" aria-live="polite"></p></section>
 </main>
 </div>
 <script>
@@ -146,6 +149,13 @@ $('#add').onclick=()=>{const c=$('#code').value.trim();if(/^\d{4,6}$/.test(c)&&!
 $('#del').onclick=()=>{list=list.filter(c=>c!==$('#code').value.trim());watch()};
 $('#watch').onclick=e=>{if(e.target.tagName==='BUTTON'){$('#code').value=e.target.textContent;show()}};
 watch();
+$('#run').onclick=async()=>{const on=[...document.querySelectorAll('[name=cond]:checked')].map(b=>+b.value),out=$('#scan');
+if(!$('#token').value.trim()){out.textContent='請先貼上 token。';return}
+if(!on.length||!list.length){out.textContent='請至少勾一個條件，並先加入自選股。';return}
+$('#run').disabled=true;const hit=[],bad=[];
+for(const c of list){out.textContent='讀取 '+c+'…';try{const x=await load(c),L=x.length-1,d=x[L],m20=mean(x,L,20);
+const t=[d.c>m20,net5(x)>0,d.v>x.slice(-20).reduce((a,e)=>a+e.v,0)/20,mean(x,L,5)>m20];if(on.every(i=>t[i]))hit.push(c)}catch(e){bad.push(c)}}
+out.textContent='符合：'+(hit.join('、')||'沒有')+(bad.length?'；讀取失敗：'+bad.join('、'):'');$('#run').disabled=false};
 $('#go').onclick=show;$('#code').onkeydown=e=>{if(e.key==='Enter')show()};
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{N=+b.dataset.n;draw()});
 $('#k').onpointerdown=$('#k').onpointermove=e=>{const r=$('#k').getBoundingClientRect(),i=Math.floor((e.clientX-r.left)/r.width*700/(640/N));if(i>=0&&i<N)tip(data.slice(-N)[i])};
