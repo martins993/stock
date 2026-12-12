@@ -67,6 +67,7 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-
 <section class="b"><h2>策略回測</h2><div id="back"></div><p class="note">5 日均線高於 20 日均線時，隔日持有；未計手續費與稅。</p></section>
 <section class="c"><h2>估值</h2><div id="per">載入股票後顯示。</div></section>
 <section class="c" style="grid-column:span 2"><h2>月營收</h2><table id="rev"></table></section>
+<section class="c" style="grid-column:1/-1"><h2>財報（單季）</h2><table id="fin"></table></section>
 </main>
 </div>
 <script>
@@ -115,13 +116,18 @@ warn();
 let eq=1;for(let i=19;i<L;i++)if(mean(data,i,5)>mean(data,i,20))eq*=data[i+1].c/data[i].c;
 $('#back').innerHTML=`策略報酬 ${f((eq-1)*100)}%<br>買進持有 ${f((d.c/data[19].c-1)*100)}%`}
 let fundCode='';
-async function fund(id){fundCode=id;$('#per').textContent='讀取中…';$('#rev').innerHTML='';
+async function fund(id){fundCode=id;fin(id);$('#per').textContent='讀取中…';$('#rev').innerHTML='';
 const [p,r]=await Promise.all([api('TaiwanStockPER',id).catch(()=>null),api('TaiwanStockMonthRevenue',id,800).catch(()=>null)]);
 if(id!==fundCode)return;
 const x=p&&p.at(-1);$('#per').innerHTML=x?`本益比　<b>${x.PER||'—'}</b><br>股價淨值比　<b>${x.PBR||'—'}</b><br>殖利率　<b>${x.dividend_yield}%</b><br><span class="note">資料日 ${x.date}</span>`:'查無資料或讀取失敗（ETF 通常沒有）。';
 const pct=(a,b)=>b?`<td class="${cls(a-b)}">${f((a/b-1)*100)}%</td>`:'<td>—</td>';
 $('#rev').innerHTML=r&&r.length?'<tr><th>年月</th><th>營收（億元）</th><th>月增</th><th>年增</th></tr>'+r.slice(-12).reverse().map(e=>{const find=(y,m)=>(r.find(z=>z.revenue_year===y&&z.revenue_month===m)||{}).revenue,y=e.revenue_year,m=e.revenue_month;
 return`<tr><td>${y}/${m}</td><td>${f(e.revenue/1e8)}</td>${pct(e.revenue,find(m>1?y:y-1,m>1?m-1:12))}${pct(e.revenue,find(y-1,m))}</tr>`}).join(''):'<tr><td>查無資料或讀取失敗。</td></tr>'}
+async function fin(id){$('#fin').innerHTML='<tr><td>讀取中…</td></tr>';
+const r=await api('TaiwanStockFinancialStatements',id,900).catch(()=>null);if(id!==fundCode)return;
+const q={};(r||[]).forEach(x=>(q[x.date]||(q[x.date]={}))[x.type]=x.value);
+const pc=(a,b)=>a!=null&&b?f(a/b*100)+'%':'—';
+$('#fin').innerHTML=Object.keys(q).length?'<tr><th>季底</th><th>EPS（元）</th><th>毛利率</th><th>營益率</th></tr>'+Object.keys(q).sort().slice(-8).reverse().map(d=>{const v=q[d];return`<tr><td>${d}</td><td>${v.EPS??'—'}</td><td>${pc(v.GrossProfit,v.Revenue)}</td><td>${pc(v.OperatingIncome,v.Revenue)}</td></tr>`}).join(''):'<tr><td>查無資料或讀取失敗（ETF 通常沒有；部分產業欄位不同）。</td></tr>'}
 async function compare(){const c2=$('#code2').value.trim();if(!/^\d{4,6}$/.test(c2))return;try{const o=await load(c2);
 $('#cmp').innerHTML=`<table><tr><th>報酬</th><th>${$('#code').value.replace(/\D/g,'')}</th><th>${c2}</th></tr>${[5,20,60].map(n=>`<tr><td>${n} 日</td>${[data,o].map(x=>`<td class="${cls(ret(x,n))}">${f(ret(x,n))}%</td>`).join('')}</tr>`).join('')}</table>`}catch(e){$('#cmp').textContent='讀取失敗：'+e.message}}
 function warn(){if(!data.length)return;const s=+$('#stop').value,c=data.at(-1).c;$('#alert').textContent=!s?'請輸入停損價。':c<=s?`警示：收盤 ${f(c)} 已低於或等於停損價`:`尚未觸發，距停損價 ${f((c/s-1)*100)}%`}
