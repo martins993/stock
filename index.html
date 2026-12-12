@@ -24,7 +24,7 @@ svg{width:100%;display:block;touch-action:pan-y}
 .up{color:var(--up)}.dn{color:var(--dn)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:5px 0;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
 meter{width:100%;height:14px}
-nav{margin:0 0 12px}main:not([data-tab='1']) .a,main:not([data-tab='2']) .b,main:not([data-tab='0'])>section:not(.a,.b){display:none}
+nav{margin:0 0 12px}main:not([data-tab='1']) .a,main:not([data-tab='2']) .b,main:not([data-tab='0'])>section:not(.a,.b,.c),main:not([data-tab='3']) .c{display:none}
 @media(max-width:800px) and (orientation:portrait),(max-width:600px){main{grid-template-columns:1fr}}
 #page{min-width:0}
 @media(min-width:801px),(min-width:601px) and (orientation:landscape){
@@ -36,7 +36,7 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-
 </style>
 </head>
 <body>
-<nav class="row"><strong>台股看盤台</strong><button data-tab="0" aria-pressed="true">▦ 總覽</button><button data-tab="1" aria-pressed="false">◎ 分析</button><button data-tab="2" aria-pressed="false">⚙ 工具</button><button id="theme">切換主題</button></nav>
+<nav class="row"><strong>台股看盤台</strong><button data-tab="0" aria-pressed="true">▦ 總覽</button><button data-tab="1" aria-pressed="false">◎ 分析</button><button data-tab="3" aria-pressed="false">▤ 基本面</button><button data-tab="2" aria-pressed="false">⚙ 工具</button><button id="theme">切換主題</button></nav>
 <div id="page">
 <header>
 <h1>個股看盤台</h1>
@@ -65,12 +65,14 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-
 <section class="b"><h2>雙股對比</h2><input id="code2" value="2330" aria-label="比較代號" inputmode="numeric"><div id="cmp"></div></section>
 <section class="b"><h2>持倉警示</h2><label>停損價 <input id="stop" type="number" step="0.1"></label><p id="alert"></p><p class="note">僅在頁面開啟時比對，不會推播。</p></section>
 <section class="b"><h2>策略回測</h2><div id="back"></div><p class="note">5 日均線高於 20 日均線時，隔日持有；未計手續費與稅。</p></section>
+<section class="c"><h2>估值</h2><div id="per">載入股票後顯示。</div></section>
+<section class="c" style="grid-column:span 2"><h2>月營收</h2><table id="rev"></table></section>
 </main>
 </div>
 <script>
 const $=s=>document.querySelector(s);let data=[],N=60;
 const cache={};
-async function api(set,id){const d=new Date(Date.now()-400*864e5).toISOString().slice(0,10);
+async function api(set,id,days=400){const d=new Date(Date.now()-days*864e5).toISOString().slice(0,10);
 const r=await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=${set}&data_id=${id}&start_date=${d}&token=${encodeURIComponent($('#token').value.trim())}`);
 const j=await r.json().catch(()=>({}));if(!r.ok||!j.data)throw Error(j.msg||'HTTP '+r.status);return j.data}
 async function load(id){if(cache[id])return cache[id];
@@ -101,7 +103,7 @@ $('#inst').innerHTML='<tr><th>日期</th><th>外資</th><th>投信</th><th>自�
 const a=data.slice(-20),h=Math.max(...a.map(e=>e.h)),l=Math.min(...a.map(e=>e.l));
 $('#risk').innerHTML=[['20 日價格位置',(d.c-l)/(h-l)*100],['下跌天數比例',a.filter(e=>e.c<e.o).length*5],['量能相對 20 日高點',d.v/Math.max(...a.map(e=>e.v))*100]].map(([n,v])=>`<div>${n}　${Math.round(v)}%<meter min="0" max="100" value="${v}" aria-label="${n}"></meter></div>`).join('');
 $('#margin').innerHTML='<tr><th>日期</th><th>融資</th><th>融券</th></tr>'+(data.filter(e=>e.g).slice(-5).reverse().map(e=>`<tr><td>${e.t}</td><td>${e.g[0].toLocaleString()}</td><td>${e.g[1].toLocaleString()}</td></tr>`).join('')||'<tr><td colspan="3">查無資料</td></tr>');
-draw();extra();more()}
+draw();extra();more();fund(code)}
 const mean=(x,i,n)=>x.slice(i-n+1,i+1).reduce((s,e)=>s+e.c,0)/n,net5=x=>x.slice(-5).reduce((s,e)=>s+e.i[0]+e.i[1]+e.i[2],0),ret=(x,n)=>(x.at(-1).c/x.at(-1-n).c-1)*100;
 function more(){const d=data.at(-1),L=data.length-1,m5=mean(data,L,5),m20=mean(data,L,20),net=net5(data),pts=(d.c>m20)+(m5>m20)+(net>0);
 $('#judge').innerHTML=`趨勢：<b>${['偏弱','中性偏弱','中性偏多','偏多'][pts]}</b><br>法人行為：${net>0?'近 5 日偏向買進':'近 5 日偏向調節'}<br><span class="note">依收盤、5 日與 20 日均價、法人合計三項條件。</span>`;
@@ -112,6 +114,14 @@ compare();
 warn();
 let eq=1;for(let i=19;i<L;i++)if(mean(data,i,5)>mean(data,i,20))eq*=data[i+1].c/data[i].c;
 $('#back').innerHTML=`策略報酬 ${f((eq-1)*100)}%<br>買進持有 ${f((d.c/data[19].c-1)*100)}%`}
+let fundCode='';
+async function fund(id){fundCode=id;$('#per').textContent='讀取中…';$('#rev').innerHTML='';
+const [p,r]=await Promise.all([api('TaiwanStockPER',id).catch(()=>null),api('TaiwanStockMonthRevenue',id,800).catch(()=>null)]);
+if(id!==fundCode)return;
+const x=p&&p.at(-1);$('#per').innerHTML=x?`本益比　<b>${x.PER||'—'}</b><br>股價淨值比　<b>${x.PBR||'—'}</b><br>殖利率　<b>${x.dividend_yield}%</b><br><span class="note">資料日 ${x.date}</span>`:'查無資料或讀取失敗（ETF 通常沒有）。';
+const pct=(a,b)=>b?`<td class="${cls(a-b)}">${f((a/b-1)*100)}%</td>`:'<td>—</td>';
+$('#rev').innerHTML=r&&r.length?'<tr><th>年月</th><th>營收（億元）</th><th>月增</th><th>年增</th></tr>'+r.slice(-12).reverse().map(e=>{const find=(y,m)=>(r.find(z=>z.revenue_year===y&&z.revenue_month===m)||{}).revenue,y=e.revenue_year,m=e.revenue_month;
+return`<tr><td>${y}/${m}</td><td>${f(e.revenue/1e8)}</td>${pct(e.revenue,find(m>1?y:y-1,m>1?m-1:12))}${pct(e.revenue,find(y-1,m))}</tr>`}).join(''):'<tr><td>查無資料或讀取失敗。</td></tr>'}
 async function compare(){const c2=$('#code2').value.trim();if(!/^\d{4,6}$/.test(c2))return;try{const o=await load(c2);
 $('#cmp').innerHTML=`<table><tr><th>報酬</th><th>${$('#code').value.replace(/\D/g,'')}</th><th>${c2}</th></tr>${[5,20,60].map(n=>`<tr><td>${n} 日</td>${[data,o].map(x=>`<td class="${cls(ret(x,n))}">${f(ret(x,n))}%</td>`).join('')}</tr>`).join('')}</table>`}catch(e){$('#cmp').textContent='讀取失敗：'+e.message}}
 function warn(){if(!data.length)return;const s=+$('#stop').value,c=data.at(-1).c;$('#alert').textContent=!s?'請輸入停損價。':c<=s?`警示：收盤 ${f(c)} 已低於或等於停損價`:`尚未觸發，距停損價 ${f((c/s-1)*100)}%`}
