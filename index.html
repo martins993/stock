@@ -34,6 +34,7 @@ nav{margin:0 0 12px}main:not([data-tab='1']) .a,main:not([data-tab='2']) .b,main
 <input id="code" value="2468" inputmode="numeric" aria-label="股票代號">
 <button id="go">查看</button>
 </header>
+<div class="row"><button id="add">加入自選</button><button id="del">移除目前代號</button><span class="row" id="watch"></span></div>
 <p class="row"><input id="token" type="password" placeholder="貼上 token" aria-label="FinMind token" style="width:220px"><button id="forget">清除 token</button><span class="note" id="msg" aria-live="polite">貼上 token 後按「查看」。資料為盤後資料，僅供參考。</span></p>
 <div class="row quote" id="quote"></div>
 <nav class="row"><button data-tab="0" aria-pressed="true">總覽</button><button data-tab="1" aria-pressed="false">分析</button><button data-tab="2" aria-pressed="false">工具</button><button id="theme">切換主題</button></nav>
@@ -43,7 +44,7 @@ nav{margin:0 0 12px}main:not([data-tab='1']) .a,main:not([data-tab='2']) .b,main
 <div class="row"><h2 style="margin-right:auto">K 線與成交量</h2><button data-n="20">20 日</button><button data-n="60">60 日</button><button data-n="120">120 日</button></div>
 <p class="note" id="tip" aria-live="polite"></p>
 <svg id="k" viewBox="0 0 700 420" role="img" aria-label="K 線圖"></svg>
-<p class="note">紅漲綠跌，黃線為 5 日均線，虛線為區間最高與最低價。</p>
+<p class="note">紅漲綠跌，黃線 5 日、紫線 20 日、白線（淺色主題為深色）60 日均線，虛線為區間最高與最低價。</p>
 </section>
 <section><h2>三大法人買賣超（張）</h2><table id="inst"></table></section>
 <section><h2>風險指標</h2><div id="risk"></div></section>
@@ -75,7 +76,7 @@ let g='',ma='';
 a.forEach((d,i)=>{const x=i*w+w/2,col=d.c>=d.o?'var(--up)':'var(--dn)',h=d.v/vm*85;
 g+=`<path d="M${x} ${y(d.h)}V${y(d.l)}" stroke="${col}"/><g fill="${col}"><rect x="${x-w*.35}" width="${w*.7}" y="${y(Math.max(d.o,d.c))}" height="${Math.max(1,Math.abs(y(d.o)-y(d.c)))}"/><rect x="${x-w*.35}" width="${w*.7}" y="${415-h}" height="${h}" opacity=".6"/></g>`;
 const k=data.length-N+i;ma+=`${x},${y(data.slice(k-4,k+1).reduce((s,e)=>s+e.c,0)/5).toFixed(1)} `});
-$('#k').innerHTML=g+`<polyline points="${ma}" fill="none" stroke="var(--ma)" stroke-width="2"/>`;
+$('#k').innerHTML='<defs><clipPath id="c"><rect width="640" height="310"/></clipPath></defs>'+g+`<polyline points="${ma}" fill="none" stroke="var(--ma)" stroke-width="2"/>`+[[20,'var(--acc)'],[60,'var(--ink)']].map(([n,col])=>`<polyline clip-path="url(#c)" fill="none" stroke="${col}" stroke-width="2" points="${a.map((e,i)=>{const k=data.length-a.length+i;return k<n-1?'':`${i*w+w/2},${y(data.slice(k-n+1,k+1).reduce((t,x)=>t+x.c,0)/n).toFixed(1)}`}).join(' ')}"/>`).join('');
 tip(a.at(-1));document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n==N))}
 async function show(){const code=$('#code').value.trim();if(!/^\d{4,6}$/.test(code)){$('#tip').textContent='請輸入 4 到 6 位數的股票代號。';return}
 if(!$('#token').value.trim()){$('#msg').textContent='請先貼上 token。';return}
@@ -111,6 +112,12 @@ const s=[['趨勢',cl(50+(d.c/avg-1)*500)],['動能',cl(50+chg*300)],['量能',c
 $('#radar').innerHTML=[50,100].map(v=>`<polygon points="${s.map((_,i)=>pt(i,v))}" fill="none" stroke="var(--line)"/>`).join('')+`<polygon points="${s.map((e,i)=>pt(i,e[1]))}" fill="var(--acc)" fill-opacity=".35" stroke="var(--acc)"/>`+s.map((e,i)=>`<text x="${lab[i][0]}" y="${lab[i][1]}" text-anchor="middle" font-size="14" fill="var(--ink)">${e[0]} ${e[1]}</text>`).join('');
 const b=data.slice(-60),lo=Math.min(...b.map(e=>e.c)),step=(Math.max(...b.map(e=>e.c))-lo)/5,bins=[0,0,0,0,0];b.forEach(e=>bins[Math.min(4,Math.floor((e.c-lo)/step))]+=e.v);const m=Math.max(...bins);
 $('#dist').innerHTML=bins.map((v,i)=>`<div>${f(lo+i*step)}–${f(lo+(i+1)*step)}<meter min="0" max="${m}" value="${v}" aria-label="成交量"></meter></div>`).reverse().join('')}
+let list=['2330'];try{list=JSON.parse(localStorage.getItem('watch'))||list}catch(e){}
+function watch(){$('#watch').innerHTML=list.map(c=>`<button>${c}</button>`).join('');try{localStorage.setItem('watch',JSON.stringify(list))}catch(e){}}
+$('#add').onclick=()=>{const c=$('#code').value.trim();if(/^\d{4,6}$/.test(c)&&!list.includes(c)){list.push(c);watch()}};
+$('#del').onclick=()=>{list=list.filter(c=>c!==$('#code').value.trim());watch()};
+$('#watch').onclick=e=>{if(e.target.tagName==='BUTTON'){$('#code').value=e.target.textContent;show()}};
+watch();
 $('#go').onclick=show;$('#code').onkeydown=e=>{if(e.key==='Enter')show()};
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{N=+b.dataset.n;draw()});
 $('#k').onpointerdown=$('#k').onpointermove=e=>{const r=$('#k').getBoundingClientRect(),i=Math.floor((e.clientX-r.left)/r.width*700/(640/N));if(i>=0&&i<N)tip(data.slice(-N)[i])};
