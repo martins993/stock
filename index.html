@@ -32,6 +32,7 @@ body{display:grid;grid-template-columns:136px minmax(0,1fr);gap:14px;align-items
 nav{flex-direction:column;align-items:stretch!important;position:sticky;top:env(safe-area-inset-top,0px);margin:0;background:var(--card);border-radius:14px;padding:12px}
 main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-row:span 2}
 }
+@media(min-width:801px),(min-width:601px) and (orientation:landscape){section{padding:10px}h2{margin-bottom:4px}.quote{margin:6px 0}.quote b{font-size:28px}td,th{padding:2px 0}meter{height:10px}#radar{max-width:300px!important}}
 </style>
 </head>
 <body>
@@ -50,7 +51,7 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-
 <section class="big">
 <div class="row"><h2 style="margin-right:auto">K 線與成交量</h2><button data-n="20">20 日</button><button data-n="60">60 日</button><button data-n="120">120 日</button></div>
 <p class="note" id="tip" aria-live="polite"></p>
-<svg id="k" viewBox="0 0 700 420" role="img" aria-label="K 線圖"></svg>
+<svg id="k" viewBox="0 0 700 325" role="img" aria-label="K 線圖"></svg>
 <p class="note">紅漲綠跌，黃線 5 日、紫線 20 日、白線（淺色主題為深色）60 日均線，虛線為區間最高與最低價。</p>
 </section>
 <section><h2>三大法人買賣超（張）</h2><table id="inst"></table></section>
@@ -80,13 +81,13 @@ const out=P.filter(x=>x.close>0).map(x=>({d:x.date,t:x.date.slice(5).replace('-'
 if(out.length<130)throw Error(id+' 查無資料或歷史不足 130 日');return cache[id]=out}
 const f=x=>x.toFixed(2),cls=x=>x>=0?'up':'dn',sg=x=>(x>0?'+':'')+x.toLocaleString();
 function tip(d){$('#tip').textContent=`${d.t}　開 ${f(d.o)}　高 ${f(d.h)}　低 ${f(d.l)}　收 ${f(d.c)}　量 ${d.v.toLocaleString()} 張`}
-function draw(){const a=data.slice(-N),hi=Math.max(...a.map(d=>d.h)),lo=Math.min(...a.map(d=>d.l)),vm=Math.max(...a.map(d=>d.v)),w=640/N,y=v=>15+(hi-v)/(hi-lo)*285;
+function draw(){const a=data.slice(-N),hi=Math.max(...a.map(d=>d.h)),lo=Math.min(...a.map(d=>d.l)),vm=Math.max(...a.map(d=>d.v)),w=640/N,y=v=>15+(hi-v)/(hi-lo)*205;
 let g='',ma='';
 [hi,lo].forEach(v=>g+=`<line x1="0" x2="640" y1="${y(v)}" y2="${y(v)}" stroke="var(--dim)" stroke-dasharray="5"/><text x="646" y="${y(v)+5}" fill="var(--dim)" font-size="14">${f(v)}</text>`);
-a.forEach((d,i)=>{const x=i*w+w/2,col=d.c>=d.o?'var(--up)':'var(--dn)',h=d.v/vm*85;
-g+=`<path d="M${x} ${y(d.h)}V${y(d.l)}" stroke="${col}"/><g fill="${col}"><rect x="${x-w*.35}" width="${w*.7}" y="${y(Math.max(d.o,d.c))}" height="${Math.max(1,Math.abs(y(d.o)-y(d.c)))}"/><rect x="${x-w*.35}" width="${w*.7}" y="${415-h}" height="${h}" opacity=".6"/></g>`;
+a.forEach((d,i)=>{const x=i*w+w/2,col=d.c>=d.o?'var(--up)':'var(--dn)',h=d.v/vm*65;
+g+=`<path d="M${x} ${y(d.h)}V${y(d.l)}" stroke="${col}"/><g fill="${col}"><rect x="${x-w*.35}" width="${w*.7}" y="${y(Math.max(d.o,d.c))}" height="${Math.max(1,Math.abs(y(d.o)-y(d.c)))}"/><rect x="${x-w*.35}" width="${w*.7}" y="${320-h}" height="${h}" opacity=".6"/></g>`;
 const k=data.length-N+i;ma+=`${x},${y(data.slice(k-4,k+1).reduce((s,e)=>s+e.c,0)/5).toFixed(1)} `});
-$('#k').innerHTML='<defs><clipPath id="c"><rect width="640" height="310"/></clipPath></defs>'+g+`<polyline points="${ma}" fill="none" stroke="var(--ma)" stroke-width="2"/>`+[[20,'var(--acc)'],[60,'var(--ink)']].map(([n,col])=>`<polyline clip-path="url(#c)" fill="none" stroke="${col}" stroke-width="2" points="${a.map((e,i)=>{const k=data.length-a.length+i;return k<n-1?'':`${i*w+w/2},${y(data.slice(k-n+1,k+1).reduce((t,x)=>t+x.c,0)/n).toFixed(1)}`}).join(' ')}"/>`).join('');
+$('#k').innerHTML='<defs><clipPath id="c"><rect width="640" height="230"/></clipPath></defs>'+g+`<polyline points="${ma}" fill="none" stroke="var(--ma)" stroke-width="2"/>`+[[20,'var(--acc)'],[60,'var(--ink)']].map(([n,col])=>`<polyline clip-path="url(#c)" fill="none" stroke="${col}" stroke-width="2" points="${a.map((e,i)=>{const k=data.length-a.length+i;return k<n-1?'':`${i*w+w/2},${y(data.slice(k-n+1,k+1).reduce((t,x)=>t+x.c,0)/n).toFixed(1)}`}).join(' ')}"/>`).join('');
 tip(a.at(-1));document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n==N))}
 async function show(){const code=$('#code').value.trim();if(!/^\d{4,6}$/.test(code)){$('#tip').textContent='請輸入 4 到 6 位數的股票代號。';return}
 if(!$('#token').value.trim()){$('#msg').textContent='請先貼上 token。';return}
