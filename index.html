@@ -43,7 +43,7 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-
 <input id="code" value="2468" inputmode="numeric" aria-label="股票代號">
 <button id="go">查看</button>
 </header>
-<div class="row"><button id="add">加入自選</button><button id="del">移除目前代號</button><span class="row" id="watch"></span></div>
+<div class="row"><button id="add">加入自選</button><button id="csv">下載 CSV</button><button id="del">移除目前代號</button><span class="row" id="watch"></span></div>
 <p class="row"><input id="token" type="password" placeholder="貼上 token" aria-label="FinMind token" style="width:220px"><button id="forget">清除 token</button><span class="note" id="msg" aria-live="polite">貼上 token 後按「查看」。資料為盤後資料，僅供參考。</span></p>
 <div class="row quote" id="quote"></div>
 <main data-tab="0">
@@ -84,7 +84,7 @@ const [P,I,G]=await Promise.all([api('TaiwanStockPrice',id),api('TaiwanStockInst
 G.forEach(x=>g[x.date]=[x.MarginPurchaseTodayBalance,x.ShortSaleTodayBalance]);
 I.forEach(x=>{const a=m[x.date]||(m[x.date]=[0,0,0]);a[x.name.startsWith('Foreign')?0:x.name.startsWith('Investment')?1:2]+=(x.buy-x.sell)/1000});
 const out=P.filter(x=>x.close>0).map(x=>({d:x.date,t:x.date.slice(5).replace('-','/'),g:g[x.date],o:x.open,c:x.close,h:x.max,l:x.min,v:Math.round(x.Trading_Volume/1000),has:!!m[x.date],i:(m[x.date]||[0,0,0]).map(Math.round)}));
-if(out.length<130)throw Error(id+' 查無資料或歷史不足 130 日');return cache[id]=out}
+if(out.length<130)throw Error(id+' 查無資料或歷史不足 130 日');out.code=id;return cache[id]=out}
 const f=x=>x.toFixed(2),cls=x=>x>=0?'up':'dn',sg=x=>(x>0?'+':'')+x.toLocaleString();
 function tip(d){$('#tip').textContent=`${d.t}　開 ${f(d.o)}　高 ${f(d.h)}　低 ${f(d.l)}　收 ${f(d.c)}　量 ${d.v.toLocaleString()} 張`}
 function draw(){const a=data.slice(-N),hi=Math.max(...a.map(d=>d.h)),lo=Math.min(...a.map(d=>d.l)),vm=Math.max(...a.map(d=>d.v)),w=640/N,y=v=>15+(hi-v)/(hi-lo)*205;
@@ -156,6 +156,9 @@ $('#run').disabled=true;const hit=[],bad=[];
 for(const c of list){out.textContent='讀取 '+c+'…';try{const x=await load(c),L=x.length-1,d=x[L],m20=mean(x,L,20);
 const t=[d.c>m20,net5(x)>0,d.v>x.slice(-20).reduce((a,e)=>a+e.v,0)/20,mean(x,L,5)>m20];if(on.every(i=>t[i]))hit.push(c)}catch(e){bad.push(c)}}
 out.textContent='符合：'+(hit.join('、')||'沒有')+(bad.length?'；讀取失敗：'+bad.join('、'):'');$('#run').disabled=false};
+$('#csv').onclick=()=>{if(!data.length){$('#msg').textContent='請先按「查看」載入股票。';return}
+const code=data.code,rows=[['日期','開','高','低','收','成交量(張)','外資','投信','自營','融資餘額','融券餘額'],...data.map(e=>[e.d,e.o,e.h,e.l,e.c,e.v,...(e.has?e.i:['','','']),...(e.g||['',''])])];
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}));a.download=code+'_'+data.at(-1).d+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
 $('#go').onclick=show;$('#code').onkeydown=e=>{if(e.key==='Enter')show()};
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{N=+b.dataset.n;draw()});
 $('#k').onpointerdown=$('#k').onpointermove=e=>{const r=$('#k').getBoundingClientRect(),i=Math.floor((e.clientX-r.left)/r.width*700/(640/N));if(i>=0&&i<N)tip(data.slice(-N)[i])};
