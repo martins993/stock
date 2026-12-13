@@ -54,6 +54,7 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-
 <svg id="k" viewBox="0 0 700 325" role="img" aria-label="K 線圖"></svg>
 <p class="note">紅漲綠跌，黃線 5 日、紫線 20 日、白線（淺色主題為深色）60 日均線，虛線為區間最高與最低價。</p>
 </section>
+<section style="grid-column:1/-1;order:1"><h2>技術指標</h2><div id="ind"></div></section>
 <section><h2>三大法人買賣超（張）</h2><table id="inst"></table></section>
 <section><h2>風險指標</h2><div id="risk"></div></section>
 <section><h2>融資融券餘額（張）</h2><table id="margin"></table></section>
@@ -87,6 +88,20 @@ I.forEach(x=>{const a=m[x.date]||(m[x.date]=[0,0,0]);a[x.name.startsWith('Foreig
 const out=P.filter(x=>x.close>0).map(x=>({d:x.date,t:x.date.slice(5).replace('-','/'),g:g[x.date],o:x.open,c:x.close,h:x.max,l:x.min,v:Math.round(x.Trading_Volume/1000),has:!!m[x.date],i:(m[x.date]||[0,0,0]).map(Math.round)}));
 if(out.length<130)throw Error(id+' 查無資料或歷史不足 130 日');out.code=id;return cache[id]=out}
 const f=x=>x.toFixed(2),cls=x=>x>=0?'up':'dn',sg=x=>(x>0?'+':'')+x.toLocaleString();
+function indicators(){let K=50,D=50,e12=data[0].c,e26=data[0].c,sig=0,up=0,down=0;
+data.forEach((d,i)=>{const w=data.slice(Math.max(0,i-8),i+1),h=Math.max(...w.map(x=>x.h)),l=Math.min(...w.map(x=>x.l));
+K=K*2/3+(h>l?(d.c-l)/(h-l)*100:50)/3;D=D*2/3+K/3;
+e12+=(d.c-e12)*2/13;e26+=(d.c-e26)*2/27;const dif=e12-e26;sig+=(dif-sig)*.2;
+if(i){const ch=d.c-data[i-1].c,n=Math.min(i,14);up+=(Math.max(ch,0)-up)/n;down+=(Math.max(-ch,0)-down)/n}
+Object.assign(d,{K,D,dif,sig,osc:dif-sig,rsi:up+down?up/(up+down)*100:50})})}
+function plot(){const a=data.slice(-N),w=640/N;
+const chart=(title,keys,lo,hi,bar)=>{const y=v=>6+(hi-v)/(hi-lo||1)*88,cols=['var(--ma)','var(--acc)'],last=a.at(-1);
+return`<p class="note">${title}　${keys.map((k,j)=>`<span style="color:${cols[j]}">${k[1]} ${f(last[k[0]])}</span>`).join('　')}${bar?`　柱 ${f(last.osc)}`:''}</p><svg viewBox="0 0 700 100" role="img" aria-label="${title}">`+
+[hi,(hi+lo)/2,lo].map(v=>`<line x1="0" x2="640" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="646" y="${y(v)+4}" font-size="11" fill="var(--dim)">${v.toFixed(0)}</text>`).join('')+
+(bar?a.map((d,i)=>`<rect x="${i*w+w*.2}" width="${w*.6}" y="${y(Math.max(d.osc,0))}" height="${Math.abs(y(d.osc)-y(0))}" fill="var(--${d.osc>=0?'up':'dn'})"/>`).join(''):'')+
+keys.map((k,j)=>`<polyline fill="none" stroke="${cols[j]}" stroke-width="2" points="${a.map((d,i)=>`${i*w+w/2},${y(d[k[0]]).toFixed(1)}`).join(' ')}"/>`).join('')+'</svg>'};
+const m=Math.max(...a.flatMap(d=>[Math.abs(d.dif),Math.abs(d.sig),Math.abs(d.osc)]));
+$('#ind').innerHTML=chart('KD (9,3,3)',[['K','K'],['D','D']],0,100)+chart('MACD (12,26,9)',[['dif','DIF'],['sig','MACD']],-m,m,true)+chart('RSI (14)',[['rsi','RSI']],0,100)}
 function tip(d){$('#tip').textContent=`${d.t}　開 ${f(d.o)}　高 ${f(d.h)}　低 ${f(d.l)}　收 ${f(d.c)}　量 ${d.v.toLocaleString()} 張`}
 function draw(){const a=data.slice(-N),hi=Math.max(...a.map(d=>d.h)),lo=Math.min(...a.map(d=>d.l)),vm=Math.max(...a.map(d=>d.v)),w=640/N,y=v=>15+(hi-v)/(hi-lo)*205;
 let g='',ma='';
@@ -95,7 +110,7 @@ a.forEach((d,i)=>{const x=i*w+w/2,col=d.c>=d.o?'var(--up)':'var(--dn)',h=d.v/vm*
 g+=`<path d="M${x} ${y(d.h)}V${y(d.l)}" stroke="${col}"/><g fill="${col}"><rect x="${x-w*.35}" width="${w*.7}" y="${y(Math.max(d.o,d.c))}" height="${Math.max(1,Math.abs(y(d.o)-y(d.c)))}"/><rect x="${x-w*.35}" width="${w*.7}" y="${320-h}" height="${h}" opacity=".6"/></g>`;
 const k=data.length-N+i;ma+=`${x},${y(data.slice(k-4,k+1).reduce((s,e)=>s+e.c,0)/5).toFixed(1)} `});
 $('#k').innerHTML='<defs><clipPath id="c"><rect width="640" height="230"/></clipPath></defs>'+g+`<polyline points="${ma}" fill="none" stroke="var(--ma)" stroke-width="2"/>`+[[20,'var(--acc)'],[60,'var(--ink)']].map(([n,col])=>`<polyline clip-path="url(#c)" fill="none" stroke="${col}" stroke-width="2" points="${a.map((e,i)=>{const k=data.length-a.length+i;return k<n-1?'':`${i*w+w/2},${y(data.slice(k-n+1,k+1).reduce((t,x)=>t+x.c,0)/n).toFixed(1)}`}).join(' ')}"/>`).join('');
-tip(a.at(-1));document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n==N))}
+indicators();plot();tip(a.at(-1));document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n==N))}
 async function show(){const code=$('#code').value.trim();if(!/^\d{4,6}$/.test(code)){$('#tip').textContent='請輸入 4 到 6 位數的股票代號。';return}
 if(!$('#token').value.trim()){$('#msg').textContent='請先貼上 token。';return}
 $('#msg').textContent='讀取中…';
