@@ -43,7 +43,7 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-
 <input id="code" value="2468" inputmode="numeric" aria-label="股票代號">
 <button id="go">查看</button>
 </header>
-<div class="row"><button id="add">加入自選</button><button id="csv">下載 CSV</button><button id="del">移除目前代號</button><span class="row" id="watch"></span></div>
+<div class="row"><button id="add">加入自選</button><button id="csv">下載 CSV</button><button id="copy">複製給 AI 分析</button><button id="del">移除目前代號</button><span class="row" id="watch"></span></div>
 <p class="row"><input id="token" type="password" placeholder="貼上 token" aria-label="FinMind token" style="width:220px"><button id="forget">清除 token</button><span class="note" id="msg" aria-live="polite">貼上 token 後按「查看」。資料為盤後資料，僅供參考。</span></p>
 <div class="row quote" id="quote"></div>
 <main data-tab="0">
@@ -169,6 +169,12 @@ const li=document.createElement('li'),a=document.createElement('a');a.href=x.lin
 li.style.marginBottom='12px';li.append(a,` （${x.source}　${x.date.slice(0,10)}）`);ul.append(li)}}
 m.textContent=seen.size?id+' 的新聞，點標題開啟原文。':'近 7 日查無新聞。'}catch(e){m.textContent='讀取失敗：'+e.message}
 $('#getnews').disabled=false};
+$('#copy').onclick=async()=>{if(!data.code){$('#msg').textContent='請先按「查看」載入股票。';return}
+const t=`請根據以下台股 ${data.code} 的盤後資料，用白話整理技術面與籌碼面的重點、風險和還需要查證的事。不要預測保證漲跌。
+日期,收盤,成交量(張),外資,投信,自營,融資餘額,融券餘額
+`+data.slice(-20).map(e=>[e.d,e.c,e.v,...(e.has?e.i:['','','']),...(e.g||['',''])].join(',')).join('\n')+`
+20日均價 ${f(mean(data,data.length-1,20))}，60日均價 ${f(mean(data,data.length-1,60))}`;
+try{await navigator.clipboard.writeText(t);$('#msg').textContent='已複製，請貼到 AI 聊天視窗。'}catch(e){$('#msg').textContent='複製失敗，請改用「下載 CSV」把檔案傳給 AI。'}};
 $('#go').onclick=show;$('#code').onkeydown=e=>{if(e.key==='Enter')show()};
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{N=+b.dataset.n;draw()});
 $('#k').onpointerdown=$('#k').onpointermove=e=>{const r=$('#k').getBoundingClientRect(),i=Math.floor((e.clientX-r.left)/r.width*700/(640/N));if(i>=0&&i<N)tip(data.slice(-N)[i])};
