@@ -24,7 +24,7 @@ svg{width:100%;display:block;touch-action:pan-y}
 .up{color:var(--up)}.dn{color:var(--dn)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:5px 0;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
 meter{width:100%;height:14px}
-nav{margin:0 0 12px}main:not([data-tab='1']) .a,main:not([data-tab='2']) .b,main:not([data-tab='0'])>section:not(.a,.b,.c),main:not([data-tab='3']) .c{display:none}
+nav{margin:0 0 12px}main:not([data-tab='1']) .a,main:not([data-tab='2']) .b,main:not([data-tab='0'])>section:not(.a,.b,.c,.n),main:not([data-tab='3']) .c,main:not([data-tab='4']) .n{display:none}
 @media(max-width:800px) and (orientation:portrait),(max-width:600px){main{grid-template-columns:1fr}}
 #page{min-width:0}
 @media(min-width:801px),(min-width:601px) and (orientation:landscape){
@@ -36,7 +36,7 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-
 </style>
 </head>
 <body>
-<nav class="row"><strong>台股看盤台</strong><button data-tab="0" aria-pressed="true">▦ 總覽</button><button data-tab="1" aria-pressed="false">◎ 分析</button><button data-tab="3" aria-pressed="false">▤ 基本面</button><button data-tab="2" aria-pressed="false">⚙ 工具</button><button id="theme">切換主題</button></nav>
+<nav class="row"><strong>台股看盤台</strong><button data-tab="0" aria-pressed="true">▦ 總覽</button><button data-tab="1" aria-pressed="false">◎ 分析</button><button data-tab="3" aria-pressed="false">▤ 基本面</button><button data-tab="4" aria-pressed="false" id="newstab">✉ 新聞</button><button data-tab="2" aria-pressed="false">⚙ 工具</button><button id="theme">切換主題</button></nav>
 <div id="page">
 <header>
 <h1>個股看盤台</h1>
@@ -71,6 +71,7 @@ main{grid-template-columns:repeat(3,minmax(0,1fr))}.big{grid-column:span 2;grid-
 <section class="b"><h2>條件選股（自選股）</h2>
 <p class="row"><label><input type="checkbox" name="cond" value="0" checked style="width:20px;min-height:20px"> 站上 20 日均線</label><label><input type="checkbox" name="cond" value="1" checked style="width:20px;min-height:20px"> 法人 5 日買超</label><label><input type="checkbox" name="cond" value="2" style="width:20px;min-height:20px"> 量大於 20 日均量</label><label><input type="checkbox" name="cond" value="3" style="width:20px;min-height:20px"> 5 日線高於 20 日線</label></p>
 <button id="run">開始篩選</button><p id="scan" aria-live="polite"></p></section>
+<section class="n" style="grid-column:1/-1"><h2>個股新聞（近 7 日）</h2><button id="getnews">載入目前股票新聞</button><p class="note" id="newsmsg" aria-live="polite"></p><ul id="news"></ul></section>
 </main>
 </div>
 <script>
@@ -159,6 +160,15 @@ out.textContent='符合：'+(hit.join('、')||'沒有')+(bad.length?'；讀取�
 $('#csv').onclick=()=>{if(!data.length){$('#msg').textContent='請先按「查看」載入股票。';return}
 const code=data.code,rows=[['日期','開','高','低','收','成交量(張)','外資','投信','自營','融資餘額','融券餘額'],...data.map(e=>[e.d,e.o,e.h,e.l,e.c,e.v,...(e.has?e.i:['','','']),...(e.g||['',''])])];
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}));a.download=code+'_'+data.at(-1).d+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
+$('#getnews').onclick=async()=>{const m=$('#newsmsg'),ul=$('#news'),id=data.code;ul.textContent='';
+if(!id){m.textContent='請先按「查看」載入股票。';return}
+$('#getnews').disabled=true;m.textContent='讀取中…';const seen=new Set();
+try{for(let n=0;n<7&&seen.size<15;n++){const r=await api('TaiwanStockNews',id,n);
+for(const x of r.reverse()){if(seen.size>=15||seen.has(x.title)||!/^https?:/.test(x.link))continue;seen.add(x.title);
+const li=document.createElement('li'),a=document.createElement('a');a.href=x.link;a.target='_blank';a.rel='noopener';a.textContent=x.title;a.style.color='var(--acc)';
+li.style.marginBottom='12px';li.append(a,` （${x.source}　${x.date.slice(0,10)}）`);ul.append(li)}}
+m.textContent=seen.size?id+' 的新聞，點標題開啟原文。':'近 7 日查無新聞。'}catch(e){m.textContent='讀取失敗：'+e.message}
+$('#getnews').disabled=false};
 $('#go').onclick=show;$('#code').onkeydown=e=>{if(e.key==='Enter')show()};
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{N=+b.dataset.n;draw()});
 $('#k').onpointerdown=$('#k').onpointermove=e=>{const r=$('#k').getBoundingClientRect(),i=Math.floor((e.clientX-r.left)/r.width*700/(640/N));if(i>=0&&i<N)tip(data.slice(-N)[i])};
